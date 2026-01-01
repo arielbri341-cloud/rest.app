@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Gestion Restaurant - Single File (Bootstrap + LocalStorage)</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{--sidebar-width:260px}
+    body{min-height:100vh}
+    .sidebar{width:var(--sidebar-width)}
+    .card-small{min-height:120px}
+    .pointer{cursor:pointer}
+    .app-header{background:linear-gradient(90deg,#2b8be6,#25d7ff);color:rgb(255, 255, 255)}
+    .accent{color:#2b8be6}
+    .table-card{min-height:120px}
+  </style>
+</head>
+<body>
+<div class="d-flex">
+  <nav class="sidebar bg-white border-end vh-100 p-3">
+    <h5 class="mb-3">🍽️ Restaurant Manager</h5>
+    <div class="list-group">
+      <a class="list-group-item list-group-item-action active" data-target="#dash">Tableau de bord</a>
+      <a class="list-group-item list-group-item-action" data-target="#menu">Menu</a>
+      <a class="list-group-item list-group-item-action" data-target="#orders">Commandes</a>
+      <a class="list-group-item list-group-item-action" data-target="#reservations">Réservations</a>
+      <a class="list-group-item list-group-item-action" data-target="#staff">Personnel</a>
+      <a class="list-group-item list-group-item-action" data-target="#reports">Rapports</a>
+      <a class="list-group-item list-group-item-action" data-target="#settings">Paramètres</a>
+    </div>
+    <hr>
+  </nav>
+
+  <div class="flex-grow-1">
+    <header class="app-header p-3 d-flex justify-content-between align-items-center">
+      <div>
+        <h4 class="mb-0">Gestion de Restaurant</h4>
+        <small id="userClock"></small>
+      </div>
+      <div>
+        <button class="btn btn-light me-2" id="importBtn"><i class="fa fa-file-import"></i> Import</button>
+        <button class="btn btn-light me-2" id="exportBtn"><i class="fa fa-file-export"></i> Export</button>
+        <button class="btn btn-outline-light" id="seedBtn">Charger exemple</button>
+      </div>
+    </header>
+
+    <main class="p-4">
+      <!-- Dashboard -->
+      <section id="dash">
+        <div class="row g-3 mb-4">
+          <div class="col-md-3">
+            <div class="card card-small p-3">
+              <h6>Total ventes</h6>
+              <h3 id="statSales">0</h3>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card card-small p-3">
+              <h6>Commandes</h6>
+              <h3 id="statOrders">0</h3>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card card-small p-3">
+              <h6>Tables occupées</h6>
+              <h3 id="statTables">0</h3>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card card-small p-3">
+              <h6>Articles au menu</h6>
+              <h3 id="statItems">0</h3>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="col-lg-8 mb-3">
+            <div class="card p-3">
+              <h5>Ventes (7 jours)</h5>
+              <canvas id="salesChart" style="height:240px"></canvas>
+            </div>
+          </div>
+          <div class="col-lg-4 mb-3">
+            <div class="card p-3">
+              <h5>Tables</h5>
+              <div id="tablesGrid" class="d-flex flex-wrap gap-2 mt-2"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Menu -->
+      <section id="menu" class="d-none">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4>Menu</h4>
+          <div>
+            <button class="btn btn-primary" id="addMenuItemBtn"><i class="fa fa-plus"></i> Ajouter plat</button>
+          </div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-md-4">
+            <input class="form-control" id="menuSearch" placeholder="Rechercher un plat..." />
+          </div>
+          <div class="col-md-8 text-end">
+            <select id="filterCategory" class="form-select d-inline-block w-auto"></select>
+          </div>
+        </div>
+
+        <div class="mt-3" id="menuList"></div>
+      </section>
+
+      <!-- Orders -->
+      <section id="orders" class="d-none">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4>Commandes & Service</h4>
+          <div>
+            <button class="btn btn-success" id="newOrderBtn"><i class="fa fa-plus"></i> Nouvelle commande</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="col-md-6">
+            <div class="card p-3 mb-3">
+              <h6>Commandes en cours</h6>
+              <div id="openOrders"></div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="card p-3 mb-3">
+              <h6>Historique</h6>
+              <div id="completedOrders"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Reservations -->
+      <section id="reservations" class="d-none">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4>Réservations</h4>
+          <button class="btn btn-primary" id="addReservationBtn">Nouvelle réservation</button>
+        </div>
+        <div id="reservationsList"></div>
+      </section>
+
+      <!-- Staff -->
+      <section id="staff" class="d-none">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4>Personnel</h4>
+          <button class="btn btn-primary" id="addStaffBtn">Ajouter membre</button>
+        </div>
+        <div id="staffList"></div>
+      </section>
+
+      <!-- Reports -->
+      <section id="reports" class="d-none">
+        <h4>Rapports & Export</h4>
+        <div class="mb-3">
+          <button class="btn btn-outline-secondary" id="downloadSalesCSV">Télécharger ventes (CSV)</button>
+        </div>
+        <div class="card p-3">
+          <h6>Articles populaires</h6>
+          <ul id="popularItems" class="list-group list-group-flush"></ul>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section id="settings" class="d-none">
+        <h4>Paramètres</h4>
+        <div class="mb-3">
+          <label>Nom du restaurant</label>
+          <input id="settingName" class="form-control" />
+        </div>
+        <div class="mb-3">
+          <label>Tables (nombre)</label>
+          <input id="settingTables" type="number" class="form-control" min="1" />
+        </div>
+        <button class="btn btn-primary" id="saveSettings">Enregistrer</button>
+      </section>
+    </main>
+
+    <footer class="p-3 text-center border-top small">© Gestion Restaurant — sauvegarde locale</footer>
+  </div>
+</div>
+
+<!-- Modals -->
+<div class="modal fade" id="menuModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="menuForm">
+        <div class="modal-header"><h5 class="modal-title">Ajouter / Modifier plat</h5></div>
+        <div class="modal-body">
+          <input type="hidden" id="menuId">
+          <div class="mb-3"><label>Nom</label><input id="menuName" class="form-control" required></div>
+          <div class="mb-3"><label>Catégorie</label><input id="menuCategory" class="form-control" required></div>
+          <div class="mb-3"><label>Prix (XOF)</label><input id="menuPrice" type="number" class="form-control" required></div>
+          <div class="mb-3"><label>Description</label><textarea id="menuDesc" class="form-control"></textarea></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+          <button class="btn btn-primary" type="submit">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="orderModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form id="orderForm">
+        <div class="modal-header"><h5 class="modal-title">Nouvelle commande</h5></div>
+        <div class="modal-body">
+          <div class="row">
+            <div class="col-md-4">
+              <label>Table</label>
+              <select id="orderTable" class="form-select"></select>
+              <label class="mt-2">Serveur</label>
+              <select id="orderWaiter" class="form-select"></select>
+            </div>
+            <div class="col-md-8">
+              <label>Ajouter articles</label>
+              <div id="orderMenuItems" class="d-flex flex-wrap gap-2"></div>
+              <h6 class="mt-3">Panier</h6>
+              <div id="orderCart"></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <strong class="me-auto">Total: <span id="orderTotal">0</span> XOF</strong>
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+          <button class="btn btn-success" type="submit">Valider commande</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="reservationModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="reservationForm">
+        <div class="modal-header"><h5 class="modal-title">Ajouter réservation</h5></div>
+        <div class="modal-body">
+          <input type="hidden" id="reservationId">
+          <div class="mb-3"><label>Nom</label><input id="resName" class="form-control" required></div>
+          <div class="mb-3"><label>Téléphone</label><input id="resPhone" class="form-control"></div>
+          <div class="mb-3"><label>Date & Heure</label><input id="resDatetime" type="datetime-local" class="form-control" required></div>
+          <div class="mb-3"><label>Table</label><select id="resTable" class="form-select"></select></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+          <button class="btn btn-primary" type="submit">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="staffModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="staffForm">
+        <div class="modal-header"><h5 class="modal-title">Ajouter / Modifier membre</h5></div>
+        <div class="modal-body">
+          <input type="hidden" id="staffId">
+          <div class="mb-3"><label>Nom</label><input id="staffName" class="form-control" required></div>
+          <div class="mb-3"><label>Role</label><input id="staffRole" class="form-control"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+          <button class="btn btn-primary" type="submit">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// -------- Storage helper & seed --------
+const LS = {
+  get(k){try{return JSON.parse(localStorage.getItem(k))||null}catch(e){return null}},
+  set(k,v){localStorage.setItem(k,JSON.stringify(v))},
+  remove(k){localStorage.removeItem(k)}
+};
+
+const KEY = {
+  MENU:'rest_menu_v1', ORDERS:'rest_orders_v1', RES:'rest_res_v1', STAFF:'rest_staff_v1', SETTINGS:'rest_settings_v1'
+};
+
+function seedData(){
+  const menu = [
+    {id:id(),name:'Poulet braisé',cat:'Plat',price:3500,desc:'Délicieux poulet local'},
+    {id:id(),name:'Attiéké poisson',cat:'Plat',price:4200,desc:'Attiéké frais + poisson'},
+    {id:id(),name:'Frites',cat:'Accompagnement',price:800,desc:'Croquantes'},
+    {id:id(),name:'Jus de gingembre',cat:'Boisson',price:600,desc:'Maison'}
+  ];
+  const staff = [{id:id(),name:'Aminata',role:'Serveuse'},{id:id(),name:'Jean',role:'Cuisinier'}];
+  const settings = {name:'Mon Restaurant',tables:8};
+  LS.set(KEY.MENU,menu);LS.set(KEY.STAFF,staff);LS.set(KEY.SETTINGS,settings);LS.set(KEY.ORDERS,[]);LS.set(KEY.RES,[]);
+  refreshAll();
+  toast('Exemple chargé');
+}
+
+// -------- Utils --------
+function id(){return 'id_' + Math.random().toString(36).slice(2,9)}
+function money(n){return Number(n).toLocaleString('fr-FR')}
+function toast(msg){let t=document.createElement('div');t.className='toast align-items-center text-bg-dark border-0 position-fixed end-0 m-3 show';t.role='alert';t.innerHTML=`<div class="d-flex"><div class="toast-body">${msg}</div><button class="btn-close btn-close-white ms-auto me-2" data-bs-dismiss="toast"></button></div>`;document.body.appendChild(t);setTimeout(()=>t.remove(),3500)}
+
+// -------- Navigation --------
+document.querySelectorAll('.list-group-item').forEach(a=>a.addEventListener('click',e=>{document.querySelectorAll('.list-group-item').forEach(x=>x.classList.remove('active'));a.classList.add('active');document.querySelectorAll('main section').forEach(s=>s.classList.add('d-none'));const t=a.dataset.target;document.querySelector(t).classList.remove('d-none');refreshAll()}))
+
+// -------- Dashboard --------
+let salesChart=null;
+function renderDashboard(){
+  const settings = LS.get(KEY.SETTINGS) || {name:'Restaurant',tables:6};
+  const orders = LS.get(KEY.ORDERS) || [];
+  const menu = LS.get(KEY.MENU) || [];
+  // stats
+  const totalSales = orders.reduce((s,o)=>s + (o.total||0),0);
+  document.getElementById('statSales').innerText = money(totalSales) + ' XOF';
+  document.getElementById('statOrders').innerText = orders.length;
+  document.getElementById('statItems').innerText = menu.length;
+  // tables
+  const tables = settings.tables||6; const occupied = orders.filter(o=>o.status==='open').map(o=>o.table);
+  document.getElementById('statTables').innerText = [...new Set(occupied)].length + '/' + tables;
+  const grid = document.getElementById('tablesGrid'); grid.innerHTML='';
+  for(let i=1;i<=tables;i++){
+    const div=document.createElement('div');div.className='p-2 border rounded text-center w-100';div.style.minWidth='120px';
+    const occ = occupied.includes(String(i));
+    div.innerHTML=`<strong>Table ${i}</strong><div>${occ?'<span class="badge bg-danger">Occupée</span>':'<span class="badge bg-success">Libre</span>'}</div>`;
+    grid.appendChild(div);
+  }
+  // chart last 7 days
+  const days = Array.from({length:7}).map((_,i)=>{const d=new Date();d.setDate(d.getDate()- (6-i)); return d});
+  const labels = days.map(d=>d.toLocaleDateString('fr-FR'));
+  const data = days.map(d=>{const dayStr = d.toISOString().slice(0,10); return orders.filter(o=>o.created && o.created.slice(0,10)===dayStr).reduce((s,o)=>s+o.total,0)});
+  const ctx = document.getElementById('salesChart');
+  if(salesChart) salesChart.destroy();
+  salesChart = new Chart(ctx, {type:'bar',data:{labels, datasets:[{label:'Ventes (XOF)', data,}]}, options:{responsive:true}});
+}
+
+// -------- Menu CRUD --------
+function renderMenu(){
+  const list = LS.get(KEY.MENU) || [];
+  const container = document.getElementById('menuList'); container.innerHTML='';
+  const categories = [...new Set(list.map(i=>i.cat))];
+  const catSel = document.getElementById('filterCategory'); catSel.innerHTML='<option value="">Toutes catégories</option>' + categories.map(c=>`<option>${c}</option>`).join('');
+  list.forEach(item=>{
+    const card=document.createElement('div');card.className='card mb-2 p-2';
+    card.innerHTML=`<div class="d-flex justify-content-between align-items-center"><div><h6>${item.name} <small class="text-muted">(${item.cat})</small></h6><div>${item.desc||''}</div></div><div class="text-end"><div class="mb-2 fw-bold">${money(item.price)} XOF</div><button class="btn btn-sm btn-outline-primary me-1 edit-menu" data-id="${item.id}">Modifier</button><button class="btn btn-sm btn-danger delete-menu" data-id="${item.id}">Supprimer</button></div></div>`;
+    container.appendChild(card);
+  });
+}
+
+// Menu events
+document.getElementById('addMenuItemBtn').addEventListener('click', ()=>{resetMenuForm();new bootstrap.Modal(document.getElementById('menuModal')).show()});
+function resetMenuForm(){document.getElementById('menuId').value='';document.getElementById('menuName').value='';document.getElementById('menuCategory').value='';document.getElementById('menuPrice').value='';document.getElementById('menuDesc').value='';}
+
+document.getElementById('menuForm').addEventListener('submit', e=>{e.preventDefault();const idv=document.getElementById('menuId').value; const menu=LS.get(KEY.MENU)||[]; if(idv){const it = menu.find(m=>m.id===idv); it.name=document.getElementById('menuName').value; it.cat=document.getElementById('menuCategory').value; it.price=Number(document.getElementById('menuPrice').value); it.desc=document.getElementById('menuDesc').value;} else {menu.push({id:id(),name:document.getElementById('menuName').value,cat:document.getElementById('menuCategory').value,price:Number(document.getElementById('menuPrice').value),desc:document.getElementById('menuDesc').value})} LS.set(KEY.MENU,menu);bootstrap.Modal.getInstance(document.getElementById('menuModal')).hide();renderMenu();toast('Plat enregistré');refreshAll();});
+
+document.body.addEventListener('click', e=>{
+  if(e.target.matches('.edit-menu')){
+    const idv=e.target.dataset.id; const menu=LS.get(KEY.MENU)||[]; const it=menu.find(x=>x.id===idv); document.getElementById('menuId').value=it.id;document.getElementById('menuName').value=it.name;document.getElementById('menuCategory').value=it.cat;document.getElementById('menuPrice').value=it.price;document.getElementById('menuDesc').value=it.desc; new bootstrap.Modal(document.getElementById('menuModal')).show(); }
+  if(e.target.matches('.delete-menu')){
+    if(!confirm('Supprimer cet article?')) return; const idv=e.target.dataset.id; let menu=LS.get(KEY.MENU)||[]; menu=menu.filter(x=>x.id!==idv); LS.set(KEY.MENU,menu); renderMenu(); refreshAll();}
+});
+
+// Search & Filter
+document.getElementById('menuSearch').addEventListener('input', e=>{const q=e.target.value.toLowerCase(); document.querySelectorAll('#menuList .card').forEach(c=>{const txt=c.innerText.toLowerCase(); c.style.display= txt.includes(q)?'':'none'})});
+
+// -------- Orders & Cart --------
+let cart = [];
+function openOrderModal(){
+  cart=[]; renderOrderCart(); const settings=LS.get(KEY.SETTINGS)||{tables:6}; const tableSel=document.getElementById('orderTable'); tableSel.innerHTML=''; for(let i=1;i<= (settings.tables||6); i++) tableSel.innerHTML += `<option value="${i}">Table ${i}</option>`;
+  const staff = LS.get(KEY.STAFF)||[]; const waiter = document.getElementById('orderWaiter'); waiter.innerHTML = staff.map(s=>`<option value="${s.id}">${s.name} (${s.role||''})</option>`).join('');
+  const items = LS.get(KEY.MENU)||[]; const itemsDiv=document.getElementById('orderMenuItems'); itemsDiv.innerHTML=''; items.forEach(it=>{const b=document.createElement('button');b.className='btn btn-outline-secondary btn-sm'; b.innerText=`${it.name} — ${money(it.price)}`; b.addEventListener('click',()=>{addToCart(it)}); itemsDiv.appendChild(b)});
+  new bootstrap.Modal(document.getElementById('orderModal')).show(); updateTotal();
+}
+function addToCart(it){ const existing = cart.find(c=>c.id===it.id); if(existing) existing.qty++; else cart.push({id:it.id,name:it.name,price:it.price,qty:1}); renderOrderCart(); updateTotal(); }
+function renderOrderCart(){ const div=document.getElementById('orderCart'); if(cart.length===0){div.innerHTML='<div class="text-muted">Panier vide</div>'; return;} div.innerHTML=''; cart.forEach(c=>{const row=document.createElement('div');row.className='d-flex justify-content-between align-items-center border rounded p-2 mb-1'; row.innerHTML=`<div><b>${c.name}</b><div class="small">${money(c.price)} XOF</div></div><div><div class="input-group input-group-sm" style="width:120px"><button class="btn btn-outline-secondary qty-minus">-</button><input class="form-control text-center qty-val" value="${c.qty}" /><button class="btn btn-outline-secondary qty-plus">+</button></div></div>`; row.querySelector('.qty-minus').addEventListener('click',()=>{c.qty=Math.max(1,c.qty-1); renderOrderCart(); updateTotal();}); row.querySelector('.qty-plus').addEventListener('click',()=>{c.qty++; renderOrderCart(); updateTotal();}); row.querySelector('.qty-val').addEventListener('change', (e)=>{c.qty = Math.max(1,Number(e.target.value)||1); renderOrderCart(); updateTotal();}); div.appendChild(row); });
+}
+function updateTotal(){ const total = cart.reduce((s,c)=>s + c.price*c.qty,0); document.getElementById('orderTotal').innerText = money(total); }
+
+document.getElementById('newOrderBtn').addEventListener('click', openOrderModal);
+
+document.getElementById('orderForm').addEventListener('submit', e=>{e.preventDefault(); if(cart.length===0){alert('Panier vide'); return;} const orders = LS.get(KEY.ORDERS)||[]; const total = cart.reduce((s,c)=>s + c.price*c.qty,0); const order = {id:id(),table: document.getElementById('orderTable').value, waiter: document.getElementById('orderWaiter').value, items: JSON.parse(JSON.stringify(cart)), total, status:'open', created:new Date().toISOString()}; orders.push(order); LS.set(KEY.ORDERS,orders); bootstrap.Modal.getInstance(document.getElementById('orderModal')).hide(); toast('Commande créée'); refreshAll();});
+
+function renderOrders(){ const orders = LS.get(KEY.ORDERS)||[]; const open = orders.filter(o=>o.status==='open'); const closed = orders.filter(o=>o.status!=='open'); const openDiv=document.getElementById('openOrders'); openDiv.innerHTML=''; open.forEach(o=>{const card=document.createElement('div');card.className='card mb-2 p-2'; card.innerHTML=`<div class="d-flex justify-content-between"><div><b>Table ${o.table}</b> — ${new Date(o.created).toLocaleString()}<div class="small">${o.items.map(i=>i.name+' x'+i.qty).join(', ')}</div></div><div><div class="fw-bold">${money(o.total)} XOF</div><button class="btn btn-sm btn-success me-1 finish-order" data-id="${o.id}">Terminer</button><button class="btn btn-sm btn-danger cancel-order" data-id="${o.id}">Annuler</button></div></div>`; openDiv.appendChild(card)});
+  const doneDiv=document.getElementById('completedOrders'); doneDiv.innerHTML=''; closed.forEach(o=>{const card=document.createElement('div');card.className='card mb-2 p-2'; card.innerHTML=`<div class="d-flex justify-content-between"><div><b>Table ${o.table}</b> — ${new Date(o.created).toLocaleString()}<div class="small">${o.items.map(i=>i.name+' x'+i.qty).join(', ')}</div></div><div class="fw-bold">${money(o.total)} XOF</div></div>`; doneDiv.appendChild(card)});
+}
+
+document.body.addEventListener('click', e=>{ if(e.target.matches('.finish-order')){ const idv=e.target.dataset.id; let orders=LS.get(KEY.ORDERS)||[]; const o=orders.find(x=>x.id===idv); o.status='done'; o.closed = new Date().toISOString(); LS.set(KEY.ORDERS,orders); refreshAll(); toast('Commande terminée'); } if(e.target.matches('.cancel-order')){ if(!confirm('Annuler cette commande?')) return; const idv=e.target.dataset.id; let orders=LS.get(KEY.ORDERS)||[]; orders=orders.filter(x=>x.id!==idv); LS.set(KEY.ORDERS,orders); refreshAll(); toast('Commande annulée'); } });
+
+// -------- Reservations --------
+document.getElementById('addReservationBtn').addEventListener('click', ()=>{document.getElementById('reservationId').value='';document.getElementById('resName').value='';document.getElementById('resPhone').value='';document.getElementById('resDatetime').value=''; fillResTables(); new bootstrap.Modal(document.getElementById('reservationModal')).show();});
+function fillResTables(){ const settings=LS.get(KEY.SETTINGS)||{tables:6}; const sel=document.getElementById('resTable'); sel.innerHTML=''; for(let i=1;i<=settings.tables;i++) sel.innerHTML += `<option value="${i}">Table ${i}</option>`; }
+
+document.getElementById('reservationForm').addEventListener('submit', e=>{e.preventDefault(); const res = LS.get(KEY.RES)||[]; const idv=document.getElementById('reservationId').value; if(idv){ const it=res.find(r=>r.id===idv); it.name=document.getElementById('resName').value; it.phone=document.getElementById('resPhone').value; it.when=document.getElementById('resDatetime').value; it.table=document.getElementById('resTable').value; } else { res.push({id:id(), name:document.getElementById('resName').value, phone:document.getElementById('resPhone').value, when:document.getElementById('resDatetime').value, table:document.getElementById('resTable').value}) } LS.set(KEY.RES,res); bootstrap.Modal.getInstance(document.getElementById('reservationModal')).hide(); refreshAll(); toast('Réservation enregistrée'); });
+
+function renderReservations(){ const res = LS.get(KEY.RES)||[]; const div=document.getElementById('reservationsList'); div.innerHTML=''; res.forEach(r=>{const card=document.createElement('div');card.className='card mb-2 p-2'; card.innerHTML=`<div class="d-flex justify-content-between"><div><b>${r.name}</b> — Table ${r.table}<div class="small">${new Date(r.when).toLocaleString()}</div></div><div><button class="btn btn-sm btn-outline-primary edit-res" data-id="${r.id}">Modifier</button> <button class="btn btn-sm btn-danger del-res" data-id="${r.id}">Supprimer</button></div></div>`; div.appendChild(card)});
+}
+
+document.body.addEventListener('click', e=>{ if(e.target.matches('.edit-res')){ const idv=e.target.dataset.id; const res=LS.get(KEY.RES)||[]; const it=res.find(r=>r.id===idv); document.getElementById('reservationId').value=it.id; document.getElementById('resName').value=it.name; document.getElementById('resPhone').value=it.phone; document.getElementById('resDatetime').value=it.when; fillResTables(); document.getElementById('resTable').value=it.table; new bootstrap.Modal(document.getElementById('reservationModal')).show(); } if(e.target.matches('.del-res')){ if(!confirm('Supprimer réservation?')) return; const idv=e.target.dataset.id; let res=LS.get(KEY.RES)||[]; res=res.filter(r=>r.id!==idv); LS.set(KEY.RES,res); renderReservations(); toast('Réservation supprimée'); } });
+
+// -------- Staff --------
+document.getElementById('addStaffBtn').addEventListener('click', ()=>{document.getElementById('staffId').value='';document.getElementById('staffName').value='';document.getElementById('staffRole').value='';new bootstrap.Modal(document.getElementById('staffModal')).show();});
+document.getElementById('staffForm').addEventListener('submit', e=>{e.preventDefault(); const staff = LS.get(KEY.STAFF)||[]; const idv=document.getElementById('staffId').value; if(idv){ const it=staff.find(s=>s.id===idv); it.name=document.getElementById('staffName').value; it.role=document.getElementById('staffRole').value; } else { staff.push({id:id(), name:document.getElementById('staffName').value, role:document.getElementById('staffRole').value}); } LS.set(KEY.STAFF,staff); bootstrap.Modal.getInstance(document.getElementById('staffModal')).hide(); refreshAll(); toast('Membre enregistré'); });
+
+function renderStaff(){ const staff=LS.get(KEY.STAFF)||[]; const div=document.getElementById('staffList'); div.innerHTML=''; staff.forEach(s=>{const card=document.createElement('div');card.className='card mb-2 p-2'; card.innerHTML=`<div class="d-flex justify-content-between"><div><b>${s.name}</b><div class="small">${s.role||''}</div></div><div><button class="btn btn-sm btn-outline-primary edit-staff" data-id="${s.id}">Modifier</button> <button class="btn btn-sm btn-danger del-staff" data-id="${s.id}">Supprimer</button></div></div>`; div.appendChild(card)});
+}
+
+document.body.addEventListener('click', e=>{ if(e.target.matches('.edit-staff')){ const idv=e.target.dataset.id; const staff=LS.get(KEY.STAFF)||[]; const it=staff.find(s=>s.id===idv); document.getElementById('staffId').value=it.id; document.getElementById('staffName').value=it.name; document.getElementById('staffRole').value=it.role; new bootstrap.Modal(document.getElementById('staffModal')).show(); } if(e.target.matches('.del-staff')){ if(!confirm('Supprimer membre?')) return; const idv=e.target.dataset.id; let staff=LS.get(KEY.STAFF)||[]; staff=staff.filter(s=>s.id!==idv); LS.set(KEY.STAFF,staff); renderStaff(); toast('Membre supprimé'); } });
+
+// -------- Reports --------
+function renderReports(){ const orders=LS.get(KEY.ORDERS)||[]; const counts={}; orders.forEach(o=>o.items.forEach(i=>{counts[i.name] = (counts[i.name]||0) + i.qty})); const arr = Object.entries(counts).sort((a,b)=>b[1]-a[1]); const ul=document.getElementById('popularItems'); ul.innerHTML=''; arr.slice(0,10).forEach(([name,count])=>{const li=document.createElement('li'); li.className='list-group-item d-flex justify-content-between align-items-center'; li.innerHTML=`${name} <span class="badge bg-primary">${count}</span>`; ul.appendChild(li)});
+}
+
+document.getElementById('downloadSalesCSV').addEventListener('click', ()=>{ const orders=LS.get(KEY.ORDERS)||[]; if(orders.length===0){alert('Aucune vente');return;} const rows=[['id','table','waiter','created','total','items']]; orders.forEach(o=>rows.push([o.id,o.table,o.waiter,o.created,o.total, o.items.map(i=>i.name+' x'+i.qty).join('; ')])); const csv = rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n'); const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}); const url=URL.createObjectURL(blob); const a=document.createElement('a');a.href=url;a.download='sales.csv';a.click(); URL.revokeObjectURL(url);});
+
+// -------- Settings --------
+function renderSettings(){ const s=LS.get(KEY.SETTINGS)||{name:'Mon Restaurant',tables:6}; document.getElementById('settingName').value=s.name; document.getElementById('settingTables').value=s.tables; }
+
+document.getElementById('saveSettings').addEventListener('click', ()=>{ const s={name:document.getElementById('settingName').value, tables: Number(document.getElementById('settingTables').value)}; LS.set(KEY.SETTINGS,s); toast('Paramètres enregistrés'); refreshAll(); });
+
+// -------- Export / Import / Seed --------
+document.getElementById('exportBtn').addEventListener('click', ()=>{ const dump = {menu:LS.get(KEY.MENU)||[], orders:LS.get(KEY.ORDERS)||[], res:LS.get(KEY.RES)||[], staff:LS.get(KEY.STAFF)||[], settings:LS.get(KEY.SETTINGS)||{}}; const blob=new Blob([JSON.stringify(dump,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='restaurant-backup.json'; a.click(); URL.revokeObjectURL(a.href);});
+
+document.getElementById('importBtn').addEventListener('click', ()=>{ const inp = document.createElement('input'); inp.type='file'; inp.accept='application/json'; inp.onchange = e=>{ const file = e.target.files[0]; const reader = new FileReader(); reader.onload = ev=>{ try{ const data = JSON.parse(ev.target.result); if(data.menu) LS.set(KEY.MENU,data.menu); if(data.orders) LS.set(KEY.ORDERS,data.orders); if(data.res) LS.set(KEY.RES,data.res); if(data.staff) LS.set(KEY.STAFF,data.staff); if(data.settings) LS.set(KEY.SETTINGS,data.settings); refreshAll(); toast('Import terminé'); } catch(err){alert('Erreur import: '+err.message)} }; reader.readAsText(file); }; inp.click();});
+
+document.getElementById('seedBtn').addEventListener('click', ()=>{ if(confirm('Charger données exemple (écrase les données actuelles)?')) seedData();});
+
+// -------- Helpers & Refresh --------
+function refreshAll(){ renderDashboard(); renderMenu(); renderOrders(); renderReservations(); renderStaff(); renderReports(); renderSettings(); }
+
+// init
+(function(){ if(!LS.get(KEY.MENU)){ seedData(); } else { refreshAll(); } // set default view
+  document.querySelector('.list-group-item[data-target="#dash"]').click();
+  // clock
+  setInterval(()=>{document.getElementById('userClock').innerText = new Date().toLocaleString();},1000);
+})();
+
+</script>
+</body>
+</html>
